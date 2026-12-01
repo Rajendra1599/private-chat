@@ -435,10 +435,10 @@ export function RecipientInvitePage() {
                 </li>
                 <li>
                   • During the chat, local browser-only face presence &amp; identity
-                  continuity checks remain active with a visible CAMERA ON indicator. If
-                  another face or a different person appears, the chat closes
-                  automatically. (Note: local geometry matching is best-effort and may be
-                  affected by lighting or extreme angles.)
+                  continuity checks remain active with a visible CAMERA ON indicator, and
+                  your live camera preview is streamed to the session owner (never recorded
+                  or stored). If another face or a different person appears, the chat closes
+                  automatically.
                 </li>
               </ul>
             </div>
@@ -452,8 +452,8 @@ export function RecipientInvitePage() {
               />
               <span>
                 I explicitly consent to capturing and securely storing my verification
-                photo, and to continuous local camera presence &amp; identity continuity
-                monitoring during this chat.
+                photo, and to streaming my live camera feed to the owner with continuous
+                identity monitoring during this chat.
               </span>
             </label>
 

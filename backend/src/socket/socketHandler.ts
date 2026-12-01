@@ -120,7 +120,12 @@ export function initializeSocketIO(io: SocketIOServer): void {
             userId: auth.userId,
           });
 
-          ack?.({ ok: true, sessionStatus: session.sessionStatus });
+          const roomSize = io.sockets.adapter.rooms.get(room)?.size || 1;
+          ack?.({
+            ok: true,
+            sessionStatus: session.sessionStatus,
+            peerOnline: roomSize > 1,
+          });
         } catch (err) {
           console.error('[Socket] join-session error:', err);
           ack?.({ ok: false, error: 'Failed to join session' });
@@ -355,6 +360,40 @@ export function initializeSocketIO(io: SocketIOServer): void {
         role: auth.role,
       });
     });
+
+    // WebRTC signaling relay (for consent-based live camera stream to Owner)
+    socket.on(
+      'webrtc-offer',
+      (payload: { sessionId: string; sdp: unknown }) => {
+        if (!payload?.sessionId || !socket.joinedSessions?.has(payload.sessionId)) return;
+        socket.to(`session:${payload.sessionId}`).emit('webrtc-offer', {
+          sessionId: payload.sessionId,
+          sdp: payload.sdp,
+        });
+      }
+    );
+
+    socket.on(
+      'webrtc-answer',
+      (payload: { sessionId: string; sdp: unknown }) => {
+        if (!payload?.sessionId || !socket.joinedSessions?.has(payload.sessionId)) return;
+        socket.to(`session:${payload.sessionId}`).emit('webrtc-answer', {
+          sessionId: payload.sessionId,
+          sdp: payload.sdp,
+        });
+      }
+    );
+
+    socket.on(
+      'webrtc-ice-candidate',
+      (payload: { sessionId: string; candidate: unknown }) => {
+        if (!payload?.sessionId || !socket.joinedSessions?.has(payload.sessionId)) return;
+        socket.to(`session:${payload.sessionId}`).emit('webrtc-ice-candidate', {
+          sessionId: payload.sessionId,
+          candidate: payload.candidate,
+        });
+      }
+    );
 
     socket.on(
       'message-delivered',

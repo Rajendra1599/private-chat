@@ -75,6 +75,9 @@ export function ChatWindow({
   const [messagingPaused, setMessagingPaused] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const multiFaceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -97,6 +100,11 @@ export function ChatWindow({
       }
       return null;
     });
+    if (pcRef.current) {
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+    setRemoteStream(null);
     if (multiFaceTimerRef.current) {
       clearTimeout(multiFaceTimerRef.current);
       multiFaceTimerRef.current = null;
@@ -141,6 +149,53 @@ export function ChatWindow({
     }
   }, [cameraStream]);
 
+  // Attach remote stream to Owner's live video preview
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.srcObject = remoteStream;
+    }
+  }, [remoteStream]);
+
+  // Recipient: create & send WebRTC offer when cameraStream and socket are ready
+  const startWebRTCOffer = useCallback(async () => {
+    if (role !== 'recipient' || !cameraStream || !socketRef.current?.connected) return;
+    try {
+      if (pcRef.current) {
+        pcRef.current.close();
+      }
+      const pc = new RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+      });
+      pcRef.current = pc;
+
+      cameraStream.getTracks().forEach((track) => pc.addTrack(track, cameraStream));
+
+      pc.onicecandidate = (evt) => {
+        if (evt.candidate) {
+          socketRef.current?.emit('webrtc-ice-candidate', {
+            sessionId: session.sessionId,
+            candidate: evt.candidate,
+          });
+        }
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      socketRef.current.emit('webrtc-offer', {
+        sessionId: session.sessionId,
+        sdp: offer,
+      });
+    } catch {
+      // ignore WebRTC transient error
+    }
+  }, [role, cameraStream, session.sessionId]);
+
+  useEffect(() => {
+    if (role === 'recipient' && cameraStream && socketConnected && peerOnline) {
+      startWebRTCOffer();
+    }
+  }, [role, cameraStream, socketConnected, peerOnline, startWebRTCOffer]);
+
   // Cleanup camera on unmount
   useEffect(() => {
     return () => {
@@ -162,9 +217,11 @@ export function ChatWindow({
       socket.emit(
         'join-session',
         { sessionId: session.sessionId },
-        (ack: { ok: boolean; error?: string }) => {
+        (ack: { ok: boolean; error?: string; peerOnline?: boolean }) => {
           if (!ack?.ok && ack?.error) {
             setErrorBanner(ack.error);
+          } else if (ack?.peerOnline) {
+            setPeerOnline(true);
           }
         }
       );
@@ -181,7 +238,76 @@ export function ChatWindow({
     socket.on('participant-disconnected', () => {
       setPeerOnline(false);
       setPeerTyping(false);
+      if (role === 'owner') {
+        setRemoteStream(null);
+      }
     });
+
+    // WebRTC signaling handlers
+    socket.on(
+      'webrtc-offer',
+      async (data: { sessionId: string; sdp: RTCSessionDescriptionInit }) => {
+        if (role !== 'owner' || data.sessionId !== session.sessionId) return;
+        try {
+          if (pcRef.current) pcRef.current.close();
+          const pc = new RTCPeerConnection({
+            iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+          });
+          pcRef.current = pc;
+
+          pc.ontrack = (evt) => {
+            if (evt.streams?.[0]) {
+              setRemoteStream(evt.streams[0]);
+            }
+          };
+
+          pc.onicecandidate = (evt) => {
+            if (evt.candidate) {
+              socket.emit('webrtc-ice-candidate', {
+                sessionId: session.sessionId,
+                candidate: evt.candidate,
+              });
+            }
+          };
+
+          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          socket.emit('webrtc-answer', {
+            sessionId: session.sessionId,
+            sdp: answer,
+          });
+        } catch {
+          // ignore
+        }
+      }
+    );
+
+    socket.on(
+      'webrtc-answer',
+      async (data: { sessionId: string; sdp: RTCSessionDescriptionInit }) => {
+        if (role !== 'recipient' || data.sessionId !== session.sessionId) return;
+        try {
+          if (pcRef.current) {
+            await pcRef.current.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          }
+        } catch {
+          // ignore
+        }
+      }
+    );
+
+    socket.on(
+      'webrtc-ice-candidate',
+      async (data: { sessionId: string; candidate: RTCIceCandidateInit }) => {
+        if (data.sessionId !== session.sessionId || !pcRef.current) return;
+        try {
+          await pcRef.current.addIceCandidate(new RTCIceCandidate(data.candidate));
+        } catch {
+          // ignore
+        }
+      }
+    );
 
     socket.on('typing', () => {
       setPeerTyping(true);
@@ -692,26 +818,31 @@ export function ChatWindow({
           Messages disappear from this chat view after {Math.round(displayDuration / 1000)} seconds.
         </div>
 
-        {/* Floating mini camera preview when Recipient enables Cam Guard */}
-        {monitoringEnabled && (
+        {/* Offscreen video element on Recipient side (camera box hidden from recipient chat UI; CAMERA ON badge remains visible in header) */}
+        {role === 'recipient' && monitoringEnabled && (
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            className="pointer-events-none fixed -top-[9999px] left-0 h-48 w-64 opacity-0"
+          />
+        )}
+
+        {/* Live Recipient Camera Feed shown on Owner's Chat Window */}
+        {role === 'owner' && remoteStream && (
           <div className="sticky top-2 z-20 float-right ml-3 mb-2 overflow-hidden rounded-xl border-2 border-emerald-500 bg-black shadow-lg">
             <video
-              ref={videoRef}
+              ref={remoteVideoRef}
               autoPlay
-              muted
               playsInline
-              className="h-24 w-32 -scale-x-100 object-cover"
+              muted
+              className="h-32 w-44 -scale-x-100 object-cover"
             />
-            <div className="flex items-center justify-between bg-black/75 px-2 py-0.5 text-[10px] text-white">
+            <div className="flex items-center justify-between bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-white">
               <span className="flex items-center gap-1">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
-                CAMERA ON
-              </span>
-              <span>
-                {faceState.faceCount} face
-                {faceState.identitySimilarity !== null && faceState.faceCount === 1
-                  ? ` • ${Math.round(faceState.identitySimilarity * 100)}%`
-                  : ''}
+                LIVE RECIPIENT CAM
               </span>
             </div>
           </div>
