@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Build outputs
+dist/
+*/dist/
+build/
+
+# Environment & secrets
+.env
+*.env
+!.env.example
+
+# Uploaded private media
+uploads/
+*/uploads/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
