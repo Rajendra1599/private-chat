@@ -87,7 +87,12 @@ export function initializeSocketIO(io: SocketIOServer): void {
       'join-session',
       async (
         payload: { sessionId: string },
-        ack?: (res: { ok: boolean; error?: string; sessionStatus?: string }) => void
+        ack?: (res: {
+          ok: boolean;
+          error?: string;
+          sessionStatus?: string;
+          peerOnline?: boolean;
+        }) => void
       ) => {
         try {
           if (!payload?.sessionId) {
