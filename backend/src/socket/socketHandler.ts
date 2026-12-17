@@ -366,40 +366,6 @@ export function initializeSocketIO(io: SocketIOServer): void {
       });
     });
 
-    // WebRTC signaling relay (for consent-based live camera stream to Owner)
-    socket.on(
-      'webrtc-offer',
-      (payload: { sessionId: string; sdp: unknown }) => {
-        if (!payload?.sessionId || !socket.joinedSessions?.has(payload.sessionId)) return;
-        socket.to(`session:${payload.sessionId}`).emit('webrtc-offer', {
-          sessionId: payload.sessionId,
-          sdp: payload.sdp,
-        });
-      }
-    );
-
-    socket.on(
-      'webrtc-answer',
-      (payload: { sessionId: string; sdp: unknown }) => {
-        if (!payload?.sessionId || !socket.joinedSessions?.has(payload.sessionId)) return;
-        socket.to(`session:${payload.sessionId}`).emit('webrtc-answer', {
-          sessionId: payload.sessionId,
-          sdp: payload.sdp,
-        });
-      }
-    );
-
-    socket.on(
-      'webrtc-ice-candidate',
-      (payload: { sessionId: string; candidate: unknown }) => {
-        if (!payload?.sessionId || !socket.joinedSessions?.has(payload.sessionId)) return;
-        socket.to(`session:${payload.sessionId}`).emit('webrtc-ice-candidate', {
-          sessionId: payload.sessionId,
-          candidate: payload.candidate,
-        });
-      }
-    );
-
     socket.on(
       'message-delivered',
       async (payload: { sessionId: string; messageId: string }) => {

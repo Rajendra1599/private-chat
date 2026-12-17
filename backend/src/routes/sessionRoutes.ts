@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createSession,
   getSessionByToken,
+  joinSession,
   verifyRecipient,
   startChat,
   endChat,
@@ -14,6 +15,7 @@ const router = Router();
 
 router.post('/create', sessionCreateLimiter, createSession);
 router.get('/:token', verifyLimiter, getSessionByToken);
+router.post('/join', verifyLimiter, joinSession);
 router.post(
   '/verify',
   verifyLimiter,

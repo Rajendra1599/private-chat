@@ -267,8 +267,7 @@ export function OwnerDashboard() {
             PrivChat Admin Portal
           </h1>
           <p className="mt-1.5 text-center text-xs text-slate-500 dark:text-slate-400">
-            Enter your Admin Access Key to generate invitation links, verify recipients,
-            and manage all private chats.
+            Enter your Admin Access Key to generate invitation links and manage all private chats.
           </p>
 
           <form onSubmit={handleAdminUnlock} className="mt-6 space-y-4">
@@ -330,7 +329,7 @@ export function OwnerDashboard() {
             <div>
               <h1 className="text-base font-bold tracking-tight">PrivChat Admin</h1>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Admin Portal • No Face Required
+                Admin Portal • Ephemeral Chat
               </p>
             </div>
           </div>
@@ -413,9 +412,11 @@ export function OwnerDashboard() {
                     </div>
                     <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                       <span>
-                        {sess.verificationStatus === 'verified'
-                          ? 'Face Verified'
-                          : 'Awaiting Verification'}
+                        {sess.sessionStatus === 'active'
+                          ? 'Conversation Active'
+                          : sess.sessionStatus === 'pending'
+                          ? 'Awaiting Recipient'
+                          : 'Session Closed'}
                       </span>
                       <span>
                         {new Date(sess.createdAt).toLocaleTimeString([], {
@@ -447,8 +448,8 @@ export function OwnerDashboard() {
               PrivChat Owner Dashboard
             </h2>
             <p className="mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
-              Create an invitation-only private chat. You never need face verification—only
-              your invited recipient verifies their face before entering.
+              Create an invitation-only private chat. As soon as your recipient clicks the
+              link, the conversation starts directly.
             </p>
             <button
               onClick={() => setShowCreateModal(true)}
@@ -664,8 +665,8 @@ export function OwnerDashboard() {
               Create Private Chat
             </h3>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Generates a secure single-use invitation link. Recipient must verify their face;
-              you enter directly.
+              Generates a secure single-use invitation link. The conversation starts
+              immediately when the recipient opens the link.
             </p>
             <div className="mt-4">
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">

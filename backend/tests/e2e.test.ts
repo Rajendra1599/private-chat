@@ -59,84 +59,30 @@ async function runTests() {
     assert.strictEqual(inviteRes.body.verificationStatus, 'pending');
     console.log('✓ 3. Recipient opens valid invitation link');
 
-    // 4. Verification without consent is rejected
-    await request(app)
-      .post('/api/session/verify')
-      .field('token', invitationToken)
-      .field('consentAccepted', 'false')
-      .field('faceCountDetected', '1')
-      .attach('image', VALID_JPEG_BUFFER, {
-        filename: 'face.jpg',
-        contentType: 'image/jpeg',
-      })
-      .expect(400);
-
-    // Verification with multiple faces is rejected
-    await request(app)
-      .post('/api/session/verify')
-      .field('token', invitationToken)
-      .field('consentAccepted', 'true')
-      .field('faceCountDetected', '2')
-      .attach('image', VALID_JPEG_BUFFER, {
-        filename: 'face.jpg',
-        contentType: 'image/jpeg',
-      })
-      .expect(400);
-
-    // Verification with spoofed magic bytes is rejected
-    await request(app)
-      .post('/api/session/verify')
-      .field('token', invitationToken)
-      .field('consentAccepted', 'true')
-      .field('faceCountDetected', '1')
-      .attach('image', Buffer.from('not-an-image'), {
-        filename: 'fake.jpg',
-        contentType: 'image/jpeg',
-      })
-      .expect(400);
-    console.log('✓ 4. Consent, single-face, and magic-byte validation enforced');
-
-    // 5. Recipient completes face verification
-    const verifyRes = await request(app)
-      .post('/api/session/verify')
-      .field('token', invitationToken)
-      .field('consentAccepted', 'true')
-      .field('livenessChecked', 'true')
-      .field('faceCountDetected', '1')
-      .attach('image', VALID_JPEG_BUFFER, {
-        filename: 'face.jpg',
-        contentType: 'image/jpeg',
-      })
+    // 4. Recipient joins directly via invitation link (starts conversation immediately)
+    const joinRes = await request(app)
+      .post('/api/session/join')
+      .send({ token: invitationToken })
       .expect(200);
 
-    const { recipientToken } = verifyRes.body;
-    assert.strictEqual(verifyRes.body.verified, true);
+    const { recipientToken } = joinRes.body;
+    assert.strictEqual(joinRes.body.joined, true);
+    assert.strictEqual(joinRes.body.session.sessionStatus, 'active');
     assert.ok(recipientToken, 'recipientToken should be returned');
-    console.log('✓ 5. Recipient face verification succeeded');
+    console.log('✓ 4. Recipient joined directly and activated conversation');
 
-    // 6. Unauthorized reuse of single-use link rejected; authorized refresh allowed
+    // 5. Unauthorized reuse of single-use link rejected; authorized refresh allowed
     await request(app).get(`/api/session/${invitationToken}`).expect(403);
+    await request(app)
+      .post('/api/session/join')
+      .send({ token: invitationToken })
+      .expect(403);
     const refreshRes = await request(app)
       .get(`/api/session/${invitationToken}`)
       .set('Authorization', `Bearer ${recipientToken}`)
       .expect(200);
     assert.strictEqual(refreshRes.body.isCurrentRecipient, true);
-    console.log('✓ 6. Single-use link protected; authorized refresh works');
-
-    // 7. Only Owner can Start Chat after reviewing verification (Recipient gets 403)
-    await request(app)
-      .post('/api/session/start')
-      .set('Authorization', `Bearer ${recipientToken}`)
-      .send({ sessionId: session.sessionId })
-      .expect(403);
-
-    const startRes = await request(app)
-      .post('/api/session/start')
-      .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ sessionId: session.sessionId })
-      .expect(200);
-    assert.strictEqual(startRes.body.session.sessionStatus, 'active');
-    console.log('✓ 7. Owner-only Start Chat activated session');
+    console.log('✓ 5. Single-use link protected; authorized refresh works');
 
     // 8. Connect both Owner and Recipient via Socket.IO
     const ownerSocket: ClientSocket = ioc(baseUrl, {
@@ -247,8 +193,7 @@ async function runTests() {
       .expect(200);
 
     assert.strictEqual(historyRes.body.messages.length, 2);
-    assert.strictEqual(historyRes.body.verifications.length, 1);
-    assert.ok(historyRes.body.events.length >= 3);
+    assert.ok(historyRes.body.events.length >= 2);
     console.log('✓ 11. Authorized owner history & cross-owner isolation verified');
 
     // 12. Termination broadcasts session-ended to both & blocks further messages

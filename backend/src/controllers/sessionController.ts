@@ -132,9 +132,9 @@ export async function getSessionByToken(
     return;
   }
 
-  // If already verified, only allow the verified recipient with their valid token/cookie to resume
+  // If already joined/verified, only allow the current recipient with their valid token/cookie to resume
   let isCurrentRecipient = false;
-  if (session.verificationStatus === 'verified') {
+  if (session.recipientId || session.verificationStatus === 'verified') {
     const authHeader = req.headers.authorization;
     const rawJwt =
       (authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null) ||
@@ -157,7 +157,7 @@ export async function getSessionByToken(
 
     if (!isCurrentRecipient) {
       res.status(403).json({
-        error: 'This single-use invitation link has already been verified by a recipient.',
+        error: 'This single-use invitation link has already been used.',
         code: 'ALREADY_USED',
       });
       return;
@@ -172,6 +172,130 @@ export async function getSessionByToken(
     messageDisplayDurationMs: session.messageDisplayDurationMs,
     expiresAt: session.expiresAt,
     isCurrentRecipient,
+  });
+}
+
+export async function joinSession(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> {
+  const { token } = req.body || {};
+  if (!token || typeof token !== 'string' || token.length < 32) {
+    res.status(400).json({ error: 'Invalid invitation token format.' });
+    return;
+  }
+
+  const invitationTokenHash = hashToken(token);
+  const session = await ChatSession.findOne({ invitationTokenHash });
+
+  if (!session) {
+    res.status(404).json({ error: 'Invitation link is invalid or does not exist.' });
+    return;
+  }
+
+  if (session.expiresAt < new Date() || session.sessionStatus === 'expired') {
+    if (session.sessionStatus !== 'expired') {
+      session.sessionStatus = 'expired';
+      await session.save();
+      await logSessionEvent(session.sessionId, 'session_expired', 'system');
+    }
+    res.status(410).json({ error: 'This invitation link has expired.', code: 'EXPIRED' });
+    return;
+  }
+
+  if (session.sessionStatus === 'ended' || session.sessionStatus === 'terminated') {
+    res.status(410).json({
+      error: 'This private conversation has already ended.',
+      code: 'ENDED',
+    });
+    return;
+  }
+
+  if (session.recipientId) {
+    const authHeader = req.headers.authorization;
+    const rawJwt =
+      (authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null) ||
+      req.cookies?.[RECIPIENT_COOKIE_NAME];
+
+    if (rawJwt) {
+      try {
+        const decoded = verifyAuthToken(rawJwt);
+        if (
+          decoded.role === 'recipient' &&
+          decoded.sessionId === session.sessionId &&
+          session.recipientId.toString() === decoded.userId
+        ) {
+          res.status(200).json({
+            joined: true,
+            session: {
+              sessionId: session.sessionId,
+              title: session.title,
+              verificationStatus: session.verificationStatus,
+              sessionStatus: session.sessionStatus,
+              messageDisplayDurationMs: session.messageDisplayDurationMs,
+              expiresAt: session.expiresAt,
+            },
+            recipientId: session.recipientId.toString(),
+          });
+          return;
+        }
+      } catch {
+        // invalid token
+      }
+    }
+
+    res.status(403).json({
+      error: 'This single-use invitation link has already been used.',
+      code: 'ALREADY_USED',
+    });
+    return;
+  }
+
+  const recipient = await User.create({
+    role: 'recipient',
+    displayName: 'Recipient',
+  });
+
+  session.recipientId = recipient._id;
+  session.sessionStatus = 'active';
+  await session.save();
+
+  await logSessionEvent(session.sessionId, 'chat_started', 'recipient', recipient._id);
+
+  const recipientToken = signAuthToken(
+    {
+      userId: recipient._id.toString(),
+      role: 'recipient',
+      sessionId: session.sessionId,
+    },
+    '24h'
+  );
+
+  res.cookie(RECIPIENT_COOKIE_NAME, recipientToken, getCookieOptions(24 * 60 * 60 * 1000));
+
+  const io = getIO();
+  if (io) {
+    const payload = {
+      sessionId: session.sessionId,
+      sessionStatus: session.sessionStatus,
+      startedBy: 'recipient',
+    };
+    io.to(`session:${session.sessionId}`).emit('start-chat', payload);
+    io.to(`owner:${session.ownerId.toString()}`).emit('start-chat', payload);
+  }
+
+  res.status(200).json({
+    joined: true,
+    session: {
+      sessionId: session.sessionId,
+      title: session.title,
+      verificationStatus: session.verificationStatus,
+      sessionStatus: session.sessionStatus,
+      messageDisplayDurationMs: session.messageDisplayDurationMs,
+      expiresAt: session.expiresAt,
+    },
+    recipientId: recipient._id.toString(),
+    recipientToken,
   });
 }
 
@@ -276,7 +400,7 @@ export async function verifyRecipient(
       retentionExpiry,
     });
 
-    session.recipientId = recipient._id as typeof session.recipientId;
+    session.recipientId = recipient._id;
     session.verificationStatus = 'verified';
     session.sessionStatus = 'verified';
     await session.save();

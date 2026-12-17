@@ -47,7 +47,7 @@ export function ThankYouScreen({
         )}
 
         <p className="text-xs text-slate-400 dark:text-slate-500">
-          All active camera streams and real-time connections have been terminated.
+          All real-time connections have been terminated.
         </p>
 
         {showReturnButton && onReturnHome && (
