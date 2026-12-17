@@ -39,7 +39,7 @@ export function ChatWindow({
   onBackMobile,
 }: ChatWindowProps) {
   const api = role === 'owner' ? ownerApi : recipientApi;
-  const displayDuration = session.messageDisplayDurationMs || 5000;
+  const displayDuration = session.messageDisplayDurationMs || 10000;
   const { messages, addMessage, markDelivered, clearMessages } =
     useEphemeralMessages(displayDuration);
 
@@ -54,6 +54,7 @@ export function ChatWindow({
   const [dragging, setDragging] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   // Session termination state
   const [ended, setEnded] = useState(
@@ -172,6 +173,30 @@ export function ChatWindow({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
+
+  // Keep chat fitted above mobile virtual keyboard so header & messages stay visible
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const handleViewportChange = () => {
+      setViewportHeight(vv.height);
+      if (window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    };
+
+    handleViewportChange();
+    vv.addEventListener('resize', handleViewportChange);
+    vv.addEventListener('scroll', handleViewportChange);
+    return () => {
+      vv.removeEventListener('resize', handleViewportChange);
+      vv.removeEventListener('scroll', handleViewportChange);
+    };
+  }, []);
 
   const handleSendText = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -347,6 +372,7 @@ export function ChatWindow({
 
   return (
     <div
+      style={viewportHeight ? { height: `${viewportHeight}px` } : undefined}
       className="relative flex h-full w-full flex-col overflow-hidden bg-[#efeae2] dark:bg-[#0b141a]"
       onDragOver={(e) => {
         e.preventDefault();
@@ -361,7 +387,7 @@ export function ChatWindow({
       }}
     >
       {/* Top Chat Header */}
-      <div className="z-10 flex items-center justify-between border-b border-slate-200/80 bg-[#f0f2f5] px-4 py-3 dark:border-slate-800 dark:bg-[#202c33]">
+      <div className="z-10 flex shrink-0 items-center justify-between border-b border-slate-200/80 bg-[#f0f2f5] px-4 py-3 dark:border-slate-800 dark:bg-[#202c33]">
         <div className="flex items-center gap-3">
           {onBackMobile && (
             <button
@@ -454,7 +480,7 @@ export function ChatWindow({
       </AnimatePresence>
 
       {/* Main Message Area */}
-      <div className="chat-wallpaper relative flex-1 overflow-y-auto px-4 py-4 sm:px-8">
+      <div className="chat-wallpaper relative min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-8">
         {/* Ephemeral notice */}
         <div className="mx-auto mb-4 flex max-w-md items-center justify-center gap-1.5 rounded-xl bg-amber-50/90 px-3 py-1.5 text-center text-[11px] font-medium text-amber-900 shadow-xs dark:bg-[#182229]/90 dark:text-amber-200">
           <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -528,7 +554,7 @@ export function ChatWindow({
                         ))}
                     </div>
 
-                    {/* Bottom 5s countdown progress bar */}
+                    {/* Bottom 10s countdown progress bar */}
                     <div
                       className="absolute right-0 bottom-0 left-0 h-0.5 bg-emerald-500/70 transition-all duration-100"
                       style={{ width: `${pct}%` }}
@@ -581,7 +607,7 @@ export function ChatWindow({
       {/* Message Input Footer */}
       <form
         onSubmit={handleSendText}
-        className="relative z-10 flex items-center gap-2 border-t border-slate-200/80 bg-[#f0f2f5] px-3 py-2.5 dark:border-slate-800 dark:bg-[#202c33]"
+        className="relative z-10 flex shrink-0 items-center gap-2 border-t border-slate-200/80 bg-[#f0f2f5] px-3 py-2.5 dark:border-slate-800 dark:bg-[#202c33]"
       >
         {showEmoji && (
           <div className="absolute bottom-16 left-3 z-30">
@@ -625,6 +651,11 @@ export function ChatWindow({
           type="text"
           value={inputText}
           onChange={(e) => handleInputChange(e.target.value)}
+          onFocus={() => {
+            setTimeout(() => {
+              messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, 150);
+          }}
           placeholder={
             pendingFile
               ? 'Add an optional caption...'

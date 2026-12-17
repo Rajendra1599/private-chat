@@ -68,7 +68,7 @@ const ChatSessionSchema = new Schema<IChatSession>(
     },
     messageDisplayDurationMs: {
       type: Number,
-      default: 5000,
+      default: 10000,
       min: 1000,
       max: 60000,
     },

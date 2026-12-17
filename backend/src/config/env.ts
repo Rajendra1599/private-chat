@@ -17,7 +17,7 @@ export const env = {
     process.env.UPLOAD_STORAGE_PATH || './uploads'
   ),
   MAX_UPLOAD_SIZE_MB: parseInt(process.env.MAX_UPLOAD_SIZE_MB || '5', 10),
-  MESSAGE_DISPLAY_DURATION_MS: parseInt(process.env.MESSAGE_DISPLAY_DURATION_MS || '5000', 10),
+  MESSAGE_DISPLAY_DURATION_MS: parseInt(process.env.MESSAGE_DISPLAY_DURATION_MS || '10000', 10),
   SESSION_EXPIRY_MINUTES: parseInt(process.env.SESSION_EXPIRY_MINUTES || '60', 10),
   FACE_VERIFICATION_RETENTION_DAYS: parseInt(
     process.env.FACE_VERIFICATION_RETENTION_DAYS || '7',

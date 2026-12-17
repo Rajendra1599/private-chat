@@ -55,7 +55,7 @@ export function RecipientInvitePage() {
 
   if (stage === 'loading') {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#f0f2f5] dark:bg-[#111b21]">
+      <div className="flex h-dvh w-screen items-center justify-center bg-[#f0f2f5] dark:bg-[#111b21]">
         <div className="text-center">
           <Loader2 className="mx-auto h-9 w-9 animate-spin text-emerald-600" />
           <p className="mt-3 text-sm font-medium text-slate-600 dark:text-slate-300">
@@ -68,7 +68,7 @@ export function RecipientInvitePage() {
 
   if (stage === 'error') {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#f0f2f5] p-6 dark:bg-[#111b21]">
+      <div className="flex h-dvh w-screen items-center justify-center bg-[#f0f2f5] p-6 dark:bg-[#111b21]">
         <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-8 text-center shadow-xl dark:border-red-900/40 dark:bg-[#202c33]">
           <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-red-500" />
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -84,7 +84,7 @@ export function RecipientInvitePage() {
 
   if (stage === 'ended') {
     return (
-      <div className="h-screen w-screen">
+      <div className="h-dvh w-screen">
         <ThankYouScreen reason={endReason} />
       </div>
     );
@@ -92,7 +92,7 @@ export function RecipientInvitePage() {
 
   if (stage === 'chat' && session) {
     return (
-      <div className="h-screen w-screen">
+      <div className="h-dvh w-screen overflow-hidden">
         <ChatWindow
           session={session}
           role="recipient"

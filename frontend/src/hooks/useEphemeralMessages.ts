@@ -6,7 +6,7 @@ export interface ActiveEphemeralMessage extends ChatMessage {
   totalDurationMs: number;
 }
 
-export function useEphemeralMessages(defaultDurationMs = 5000) {
+export function useEphemeralMessages(defaultDurationMs = 10000) {
   const [messages, setMessages] = useState<ActiveEphemeralMessage[]>([]);
 
   const addMessage = useCallback(

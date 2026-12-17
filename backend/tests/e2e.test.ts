@@ -119,7 +119,7 @@ async function runTests() {
     ]);
     console.log('✓ 8. Owner and Recipient connected and joined Socket.IO room');
 
-    // 9. Real-time text message with 5s expiration metadata
+    // 9. Real-time text message with 10s expiration metadata
     const receivedByRecipient = new Promise<{
       text: string;
       createdAt: string;
@@ -139,8 +139,8 @@ async function runTests() {
     const diffMs =
       new Date(msgPayload.expiresAt).getTime() -
       new Date(msgPayload.createdAt).getTime();
-    assert.strictEqual(diffMs, 5000, 'Default expiresAt should be +5000ms');
-    console.log('✓ 9. Real-time text message delivered with 5s ephemeral window');
+    assert.strictEqual(diffMs, 10000, 'Default expiresAt should be +10000ms');
+    console.log('✓ 9. Real-time text message delivered with 10s ephemeral window');
 
     // 10. Image upload + Socket.IO delivery + protected download
     const uploadRes = await request(app)

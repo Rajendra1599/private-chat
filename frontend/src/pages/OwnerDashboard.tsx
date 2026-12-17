@@ -250,7 +250,7 @@ export function OwnerDashboard() {
 
   if (authChecking) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#f0f2f5] dark:bg-[#111b21]">
+      <div className="flex h-dvh w-screen items-center justify-center bg-[#f0f2f5] dark:bg-[#111b21]">
         <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
       </div>
     );
@@ -313,7 +313,7 @@ export function OwnerDashboard() {
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#f0f2f5] text-slate-900 dark:bg-[#111b21] dark:text-slate-100">
+    <div className="flex h-dvh w-screen overflow-hidden bg-[#f0f2f5] text-slate-900 dark:bg-[#111b21] dark:text-slate-100">
       {/* Left Sidebar (Conversations / Sessions) */}
       <aside
         className={`${
